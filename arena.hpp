@@ -7,9 +7,10 @@
 #include <cstddef>
 #include <sys/mman.h>   // for mmap, munmap, mlock, munlock
 #include <print>       
-#include <new>
+// #include <new>
+#include <memory>	// for construct_at
 #include <type_traits>
-#include <bit>
+#include <bit>		// for std::has_single_bit
 
 // #define ARENA_COMPILER_BARRIER() asm volatile ("" : : : "memory")
 
@@ -21,7 +22,10 @@ private:
     // hot data - accessed on every allocate
     static constexpr std::size_t CACHELINE { 64uz };
 
-    alignas(CACHELINE) std::size_t offset_ {};
+    alignas( CACHELINE ) 
+    std::size_t offset_ {};
+    
+    [[ maybe_unused ]] 
     std::byte pad_ [ CACHELINE - sizeof(offset_) ];
     
     // cold data - on separate cache line - avoid false sharing
@@ -122,8 +126,9 @@ public:
         std::byte* ptr = allocate( sizeof(T), alignof(T) );
         if (!ptr) return nullptr;
 
-        return new ( ptr ) T ( std::forward<Args>( args )... );
-	// return  std::construct_at( reinterpret_cast<T*>( ptr ), std::forward<Args>( args )... );
+        // return ::new ( ptr ) T ( std::forward<Args>( args )... );
+	return  std::construct_at( reinterpret_cast<T*>( ptr ), 
+				   std::forward<Args>( args )... );
     }
 
     // warm cache before hot path

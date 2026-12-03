@@ -129,28 +129,31 @@ public:
     // warm cache before hot path
     // L1 residency
     void warm_cache() noexcept {
-        constexpr std::size_t CL { 64 };     // 64 stride Cache Line
-        constexpr std::size_t PD { CL * 8 }; // Prefetch Distance
-        volatile std::uint8_t sink { 0 };    // prevent compiler from optimizing
+
+        constexpr std::size_t PREFETCH_DIST { CACHELINE * 8 }; // Prefetch Distance
+        volatile std::uint8_t sink {};    // prevent compiler from optimizing
 
         // prefetch + read
-        for (auto i {0uz}; i < size_; i += CL) {
-		if ( i + PD < size_ ) {
-            		__builtin_prefetch(memory_ + i + PD, 1, 3);    // prefetch next 8 lines
+        for ( auto i {0uz}; i < size_; i += CACHELINE ) {
+		if ( i + PREFETCH_DIST < size_ ) { 	// prefetch next 8 lines
+            		__builtin_prefetch( memory_ + i + PREFETCH_DIST, 1, 3);    
 		}
-        	sink ^= static_cast<std::uint8_t>(memory_[i]); // read current line
+        	sink ^= static_cast<std::uint8_t>( memory_[i] ); // read current line
         }
 
         (void) sink;    // prevent optimization
     }
 
+
     // reset without calling destructor (PREFERRED IN HOT PATH)
     void reset() noexcept { offset_ = 0; }
 
+
     // statistics
-    std::size_t used()      const noexcept { return offset_; }
-    std::size_t available() const noexcept { return size_ - offset_; }
-    std::size_t capacity()  const noexcept { return size_; }
+    [[ nodiscard ]] std::size_t used()      const noexcept { return offset_; }
+    [[ nodiscard ]] std::size_t available() const noexcept { return size_ - offset_; }
+    [[ nodiscard ]] std::size_t capacity()  const noexcept { return size_; }
+
 
     // prevent copying/moving
     Arena (const Arena&)                = delete;

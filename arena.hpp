@@ -43,27 +43,36 @@ private:
 
 public:
 
-    explicit Arena (std::size_t size) noexcept : size_(size) {
+    explicit Arena ( std::size_t size ) noexcept : size_( size ) {
+
+	if ( size_ <= 0 ) {
+	    std::println( stderr, "[Arena] FATAL : size must be greater than zero" );
+	    std::terminate();
+	}
+
         // Hugepage backed and lock memory
-        memory_ = static_cast<std::byte*>(mmap (nullptr, size,
-                                                PROT_READ | PROT_WRITE, 
-                                                MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB,
-                                                -1, 0));
+        void* raw = ::mmap ( nullptr, size_,
+                             PROT_READ | PROT_WRITE, 
+                             MAP_PRIVATE | MAP_ANONYMOUS | MAP_HUGETLB,
+                             -1, 0 );
 
         // terminate on failure
-        if (memory_ == MAP_FAILED) {
-            memory_ = nullptr;
-            fprintf(stderr, "[Arena] FATAL : hugepage allocation failed.\n"
-                            "Run : echo N | sudo tee /proc/sys/vm/nr_hugepages\n");
-            std::terminate();
+        if ( raw == MAP_FAILED ) {
+		std::println( stderr, "[Arena] FATAL : hugepage allocation failed.\n"
+                              "Check hugepage pool (/proc/sys/vm/nr_hugepages) and alignment");
+                
+		std::terminate();
         }
 
+	memory_ = static_cast<std::byte*>( raw );
+
         // lock memory 
-        if ( mlock( memory_, size ) != 0 ) { 
+        if ( ::mlock( memory_, size ) != 0 ) { 
 
 		std::println( stderr, "[Arena] FATAL : mlock failed.\n"
-                              "Check R_LIMIT_MEMLOCK or run as root.\n" );
-            	munmap( memory_, size_ );
+                              "Check R_LIMIT_MEMLOCK or run as root." );
+
+            	::munmap( memory_, size_ );
             	memory_ = nullptr;
             	std::terminate();
         }

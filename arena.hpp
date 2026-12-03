@@ -82,23 +82,25 @@ public:
     }
 
     ~Arena() {
-        if (memory_ && memory_ != MAP_FAILED) {
-            munlock(memory_, size_);
-            munmap(memory_, size_);
+        if ( memory_ != nullptr ) {
+            ::munlock( memory_, size_ );
+            ::munmap( memory_, size_ );
             memory_ = nullptr;
         }
     }
 
     // no exceptions allocation, with default cache line 64 bytes
     [[nodiscard]] 
-    std::byte* allocate(std::size_t size, std::size_t alignment = 64) noexcept {
-        uintptr_t current = reinterpret_cast<uintptr_t>(memory_ + offset_);
+    std::byte* allocate(std::size_t size, std::size_t alignment = CACHELINE) noexcept {
 
-	uintptr_t aligned;
-	if ( alignment > 0 && std::has_single_bit( alignment ) ) {
-        	aligned = (current + alignment - 1) & ~(alignment - 1);
-	}
-        std::size_t padding = aligned - current;
+	if ( alignment == 0 || !std::has_single_bit( alignment ) || memory_ == nullptr ) {
+		return nullptr;
+	}        
+	
+	const auto current  =  std::bit_cast<std::uintptr_t>( memory_ + offset_ );
+	const auto mask     =  static_cast<std::uintptr_t>( alignment - 1 );
+	const auto aligned  =  ( current + mask ) & ~mask;
+        const std::size_t padding = static_cast<std::size_t>( aligned - current );
 
         if ( padding > size_ || 
 	     size > size_ - padding ||
@@ -107,15 +109,21 @@ public:
         offset_ += padding;
         std::byte* ptr = memory_ + offset_;
         offset_ += size;
+
         return ptr;
     }
 
     // create order
     template<typename T, typename... Args>
+	    requires std::constructible_from<T, Args...>
+    [[ nodiscard ]]
     T* create_order(Args&&... args) noexcept (std::is_nothrow_constructible_v<T, Args...>) {
-        std::byte* ptr = allocate(sizeof(T), alignof(T));
+
+        std::byte* ptr = allocate( sizeof(T), alignof(T) );
         if (!ptr) return nullptr;
-        return new (ptr) T(std::forward<Args>(args)...);
+
+        return new ( ptr ) T ( std::forward<Args>( args )... );
+	// return  std::construct_at( reinterpret_cast<T*>( ptr ), std::forward<Args>( args )... );
     }
 
     // warm cache before hot path

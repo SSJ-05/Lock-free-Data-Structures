@@ -29,6 +29,7 @@ template <typename T>
 class SwapBackVector {
 
 private:
+	static_assert( !std::is_same_v<T, bool>, "vector<bool> is not permissible\n" );
 	std::vector<T> data_;
 
 
@@ -40,19 +41,14 @@ public:
 	}
 
 	
-	void reserve ( std::size_t new_cap ) {
-		return data_.reserve( new_cap );
-	}
+	void reserve ( std::size_t new_cap ) { data_.reserve( new_cap ); }
+
+	void clear() noexcept { data_.clear(); }
 
 
-	void push_back ( const T& val ) {
-		return data_.push_back( val );
-	}
+	void push_back ( const T& val ) { data_.push_back( val ); }
 
-
-	void push_back ( T&& val ) {
-		return data_.push_back( std::move( val ) );
-	}
+	void push_back ( T&& val ) { data_.push_back( std::move( val ) ); }
 
 
 	template <typename... Args>
@@ -61,28 +57,27 @@ public:
 	}
 
 
-	void clear() noexcept {
-		return data_.clear();
-	}
-
-
 	// O(1) erase
+	// return true if last element was swapped with erased element
 	void swap_erase ( std::size_t idx ) noexcept ( std::is_nothrow_move_assignable_v<T>
 						    && std::is_nothrow_destructible_v<T> )
 	{
+		static_assert( std::is_move_assignable_v<T> );
 		assert( idx < data_.size() );
 
 		const auto last_idx { data_.size() - 1 };
-		if ( idx != last_idx ) data_[idx] = std::move( data_[last_idx] );
+		const bool moved = ( idx != last_idx );
+
+		if ( moved ) data_[idx] = std::move( data_[last_idx] );
 
 		data_.pop_back();
 	}
 
 
 	// stats
-	[[ nodiscard ]] bool empty() 		const noexcept { return data_.empty() }
-	[[ nodiscard ]] std::size_t size() 	const noexcept { return data_.size() }
-	[[ nodiscard ]] std::size_t capacity() 	const noexcept { return data_.capacity() }
+	[[ nodiscard ]] bool empty() 		const noexcept { return data_.empty(); }
+	[[ nodiscard ]] std::size_t size() 	const noexcept { return data_.size(); }
+	[[ nodiscard ]] std::size_t capacity() 	const noexcept { return data_.capacity(); }
 
 
 	// read
@@ -100,15 +95,18 @@ public:
 
 
 	// iterators
-	[[ nodiscard ]] T* data() noexcept {}
-	[[ nodiscard ]] const T* data() const noexcept {}
+	[[ nodiscard ]] T* data() 		noexcept { return data_.data(); }
+	[[ nodiscard ]] const T* data() const 	noexcept { return data_.data(); }
 
-	[[ nodiscard ]] T* begin() noexcept {}
-	[[ nodiscard ]] const T* cbegin() const noexcept {}
+	[[ nodiscard ]] T* begin() 		noexcept { return data_.data(); }
+	[[ nodiscard ]] const T* begin() const  noexcept { return data_.data(); }
 
-	[[ nodiscard ]] T* end() noexcept {}
-	[[ nodiscard ]] const T* cend() const noexcept {}
+	[[ nodiscard ]] T* end() 	     noexcept { return data_.data() + data_.size(); }
+	[[ nodiscard ]] const T* end() const noexcept { return data_.data() + data_.size(); }
 
 };
 
 } // namespace
+
+
+

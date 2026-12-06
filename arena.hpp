@@ -24,7 +24,9 @@ using ArenaOffset = std::conditional_t < ( CapacityBytes <= FOUR_GB ),
       					  std::uint32_t, std::size_t 
 				       >;
 
+template <std::size_t Max_Cap = FOUR_GB>
 class Arena {
+	using Offset_T = ArenaOffset<Max_Cap>;
 
 private:
 
@@ -32,7 +34,7 @@ private:
     static constexpr std::size_t CACHELINE { 64uz };
 
     alignas( CACHELINE ) 
-    ArenaOffset offset_ {};
+    Offset_T offset_ {};
     
     [[ maybe_unused ]] 
     std::byte pad_ [ CACHELINE - sizeof(offset_) ];
@@ -60,6 +62,10 @@ public:
 
 	if ( size_ == 0 ) {
 	    std::println( stderr, "[Arena] FATAL : size must be greater than zero" );
+	    std::terminate();
+	}
+	if ( size_ > std::numeric_limits<Offset_T>::max() ) {
+	    std::println( stderr, "[Arena] FATAL : size must be within Offset_T limit" );
 	    std::terminate();
 	}
 
@@ -146,15 +152,17 @@ public:
 
         constexpr std::size_t PREFETCH_DIST { CACHELINE * 8 }; // Prefetch Distance
         volatile std::uint8_t sink {};    // prevent compiler from optimizing
+	std::size_t acc {};
 
         // prefetch + read
         for ( auto i {0uz}; i < size_; i += CACHELINE ) {
 		if ( i + PREFETCH_DIST < size_ ) { 	// prefetch next 8 lines
             		__builtin_prefetch( memory_ + i + PREFETCH_DIST, 1, 3);    
 		}
-        	sink ^= static_cast<std::uint8_t>( memory_[i] ); // read current line
+		acc += memory_[i];
         }
 
+        sink ^= static_cast<std::uint8_t>( acc ); // read current line
         (void) sink;    // prevent optimization
     }
 

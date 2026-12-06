@@ -1,4 +1,5 @@
 // swapback vector // 06.12.26 // ZeroK
+
 // WHAT: a substitute to std::vector erase that happens in TC O(n)
 // we erase elements in TC O(1) with swap_erase()
 // the order of elements doesnt matter
@@ -78,9 +79,36 @@ public:
 	}
 
 
+	// stats
 	[[ nodiscard ]] bool empty() 		const noexcept { return data_.empty() }
 	[[ nodiscard ]] std::size_t size() 	const noexcept { return data_.size() }
 	[[ nodiscard ]] std::size_t capacity() 	const noexcept { return data_.capacity() }
+
+
+	// read
+	[[ nodiscard ]] 
+	T& operator[]( std::size_t idx ) noexcept {
+		assert( idx < data_.size() );
+		return data_[idx];
+	}
+
+	[[ nodiscard ]] 
+	const T& operator[]( std::size_t idx ) const noexcept {
+		assert( idx < data_.size() );
+		return data_[idx];
+	}
+
+
+	// iterators
+	[[ nodiscard ]] T* data() noexcept {}
+	[[ nodiscard ]] const T* data() const noexcept {}
+
+	[[ nodiscard ]] T* begin() noexcept {}
+	[[ nodiscard ]] const T* cbegin() const noexcept {}
+
+	[[ nodiscard ]] T* end() noexcept {}
+	[[ nodiscard ]] const T* cend() const noexcept {}
+
 };
 
 } // namespace

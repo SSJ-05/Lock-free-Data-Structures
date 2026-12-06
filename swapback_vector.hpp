@@ -6,7 +6,7 @@
 /* HOW: Erase operation : swap_erase()
 * select pos at which the element needs to be erased
 * overwrite it with element at n-1 pos
-* reduce the n to n-1
+* reduce the n to n-1 by popping the last element
 
 * we build a thin wrapper around already battle tested std::vector
 ** building custom data struc from scratch for later versions 
@@ -66,7 +66,21 @@ public:
 
 
 	// O(1) erase
-	void swap_erase ( std::size_t idx ) noexcept {}
+	void swap_erase ( std::size_t idx ) noexcept ( std::is_nothrow_move_assignable_v<T>
+						    && std::is_nothrow_destructible_v<T> )
+	{
+		assert( idx < data_.size() );
+
+		const auto last_idx { data_.size() - 1 };
+		if ( idx != last_idx ) data_[idx] = std::move( data_[last_idx] );
+
+		data_.pop_back();
+	}
+
+
+	[[ nodiscard ]] bool empty() 		const noexcept { return data_.empty() }
+	[[ nodiscard ]] std::size_t size() 	const noexcept { return data_.size() }
+	[[ nodiscard ]] std::size_t capacity() 	const noexcept { return data_.capacity() }
 };
 
 } // namespace

@@ -11,9 +11,18 @@
 #include <memory>	// for construct_at
 #include <type_traits>
 #include <bit>		// for std::has_single_bit
+#include <concepts>	// for std::constructible_to/from
 
 // #define ARENA_COMPILER_BARRIER() asm volatile ("" : : : "memory")
 
+// if arena size is 4GB or less, use 4 byte unsigned int for offset
+// else use 8 byte unsigned int
+inline constexpr std::size_t FOUR_GB { 4ull * 1024 * 1024 * 1024 };
+
+template <std::size_t CapacityBytes>
+using ArenaOffset = std::conditional_t < ( CapacityBytes <= FOUR_GB ), 
+      					  std::uint32_t, std::size_t 
+				       >;
 
 class Arena {
 
@@ -23,7 +32,7 @@ private:
     static constexpr std::size_t CACHELINE { 64uz };
 
     alignas( CACHELINE ) 
-    std::size_t offset_ {};
+    ArenaOffset offset_ {};
     
     [[ maybe_unused ]] 
     std::byte pad_ [ CACHELINE - sizeof(offset_) ];
@@ -49,7 +58,7 @@ public:
 
     explicit Arena ( std::size_t size ) noexcept : size_( size ) {
 
-	if ( size_ <= 0 ) {
+	if ( size_ == 0 ) {
 	    std::println( stderr, "[Arena] FATAL : size must be greater than zero" );
 	    std::terminate();
 	}
@@ -106,9 +115,9 @@ public:
 	const auto aligned  =  ( current + mask ) & ~mask;
         const std::size_t padding = static_cast<std::size_t>( aligned - current );
 
-        if ( padding > size_ || 
-	     size > size_ - padding ||
-	     offset_ > size_ - padding - size ) return nullptr;
+	const std::size_t available = size_ - offset_;
+        if ( padding > available || 
+	     size > available - padding ) return nullptr;
 
         offset_ += padding;
         std::byte* ptr = memory_ + offset_;

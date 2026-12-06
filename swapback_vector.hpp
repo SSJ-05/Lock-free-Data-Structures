@@ -38,6 +38,35 @@ public:
 		return data_.reserve( initial_cap );
 	}
 
+	
+	void reserve ( std::size_t new_cap ) {
+		return data_.reserve( new_cap );
+	}
+
+
+	void push_back ( const T& val ) {
+		return data_.push_back( val );
+	}
+
+
+	void push_back ( T&& val ) {
+		return data_.push_back( std::move( val ) );
+	}
+
+
+	template <typename... Args>
+	decltype (auto) emplace_back ( Args&&... args ) {
+		return data_.emplace_back( std::forward<Args>( args )... );
+	}
+
+
+	void clear() noexcept {
+		return data_.clear();
+	}
+
+
+	// O(1) erase
+	void swap_erase ( std::size_t idx ) noexcept {}
 };
 
 } // namespace
